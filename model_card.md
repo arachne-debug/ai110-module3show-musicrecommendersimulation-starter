@@ -134,10 +134,10 @@ For each one I checked whether the #1 song is one I would have picked by hand, w
 
 ## 9. Personal Reflection  
 
-A few sentences about your experience.  
+**Biggest learning moment.** My biggest learning moment came from the *Conflicting* profile. I asked for melancholic music at 0.95 energy and got a quiet classical piece at #1. Nothing was broken. The code did exactly what I wrote: a genre + mood match is worth 60 points, and the numbers can only add up to 40. That's when I saw that picking the weights *is* designing the recommender. Each number I chose quietly decides whose taste counts. The same thing showed up with energy. A straight-line similarity sounded fair, but it barely separates songs for a middle-energy listener. I would never have spotted that just by reading the formula.
 
-Prompts:  
+**How AI tools helped, and when I double-checked.** AI was most useful for getting started fast. It drafted the scoring functions, suggested edge-case profiles like messy casing, out-of-range values, and an empty profile, and helped me write clear "reasons" for each recommendation. I didn't take its claims about *results* on trust, though. Any number that went into this card, like *Gym Hero* appearing in 7 of 9 lists, the score spreads, or the #1 song staying the same in the weight-shift experiment, I checked by re-running `python -m src.main` and reading the actual output. I also checked the code against my edge cases myself. For example, I made sure a target of 1.5 clamps to 0 points instead of going negative, and that `'  LoFi '` really matches `lofi`. AI explanations sound confident even when they're guesses, so the program's output was the final word.
 
-- What you learned about recommender systems  
-- Something unexpected or interesting you discovered  
-- How this changed the way you think about music recommendation apps  
+**What surprised me about simple algorithms.** I was surprised how "smart" a few lines of addition can feel. When *Sunrise City* came back for the pop listener and *Library Rain* for the lofi listener, with a list of reasons next to each one, it felt like the system understood them. But it doesn't know anything about music. It's just matching labels and measuring distance between numbers. The reasons are a big part of why it feels personal. Seeing "Genre match (+30)" makes a pick feel justified even when the pick is weak. That made me realize real apps can feel trustworthy for the same reason, while hiding the same biases.
+
+**What I'd try next.** I'd add partial credit for similar labels (`indie pop` ≈ `pop`, `relaxed` ≈ `chill`) and rebalance the weights so the sound of a song can beat its labels. I'd add a diversity rule so the same loud songs don't show up in every list, and an honest "no good matches" message instead of filling the top 5 with 0-point songs. After that, I'd like to try a little collaborative filtering with a few fake users' listening histories, to compare "songs like the ones you like" with "songs people like you like."
