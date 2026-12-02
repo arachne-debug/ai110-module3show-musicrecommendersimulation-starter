@@ -53,6 +53,7 @@ Then it sorts all songs from highest to lowest score and shows the top 5. Each p
 
 - **Size:** 18 songs. The starter had 10; I added 8.
 - **Features per song:** title, artist, genre, mood, energy, tempo (BPM), valence, danceability, acousticness.
+- **Advanced features (stretch):** popularity (0–100), release decade, detailed mood tags (e.g. `nostalgic|cinematic`), instrumentalness, and speechiness. They only affect scores when a listener sets a preference for them. The original nine test profiles don't, so the evaluation below is unaffected. These values are also one person's estimates.
 - **Genres (14):** lofi (3), pop (2), ambient (2), and one song each of rock, jazz, synthwave, indie pop, country, hip-hop, classical, electronic, r&b, metal, and reggae.
 - **Moods (11):** chill and intense (3 each); happy, relaxed, and melancholic (2 each); and one each of moody, focused, hopeful, energetic, romantic, and aggressive.
 
@@ -119,6 +120,16 @@ For each one I checked whether the #1 song is one I would have picked by hand, w
 - **High-Energy Pop vs. Split Labels (pop + chill):** Changing only the mood from happy to chill drops *Sunrise City* from #1 (97.97) to #4 (35.44). This confirms mood is weighted exactly as heavily as genre.
 - **Chill Lofi vs. Messy Casing (`'  LoFi '` / `'CHILL'`):** Same top 2 (*Library Rain*, *Midnight Coding*), proving case and whitespace are normalized correctly. Without numeric targets those two tie at 60.00, and the order falls back to CSV order, so *Midnight Coding* comes first instead of *Library Rain*.
 - **Messy Casing vs. Empty Profile:** Both end with songs scoring 0.00 that are just the next songs in the CSV (*Sunrise City* fills slot 5 in Messy Casing and slot 1 in Empty). This shows the system always returns *k* songs even when it has nothing relevant, which a real app should flag.
+
+### Agent evaluation (`python -m src.main --evaluate`)
+
+An agent layer now critiques each list for bias and revises it. Its only tools are the scoring modes and the diversity penalty. It keeps a revision only if the list becomes more reliable, or if the revision fixes the flagged problem at almost no cost.
+
+- **Fixed:** the *Conflicting* profile. The agent flagged that labels were overriding sound, switched to energy-focused mode, and reliability rose from 0.56 to 0.73.
+- **Partly fixed:** artist repetition, in two profiles.
+- **Honestly left alone:** profiles that can't be fixed (unknown labels, an empty profile). These keep low confidence and get a warning instead of a fake fix.
+- **New finding:** the fix for one listener made exposure across all listeners *less* even. The Gini went from 0.37 to 0.40, and *Gym Hero* still appears in 67% of lists. Label hit rate fell from 0.52 to 0.45.
+- **Limit:** reliability is the system grading itself against its own rules, not feedback from real listeners.
 
 ---
 
