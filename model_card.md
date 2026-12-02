@@ -2,101 +2,133 @@
 
 ## 1. Model Name  
 
-Give your model a short, descriptive name.  
-Example: **VibeFinder 1.0**  
+**VibeMatch 1.0**
 
 ---
 
 ## 2. Intended Use  
 
-Describe what your recommender is designed to do and who it is for. 
+**Goal / task:** VibeMatch suggests the top 5 songs from a small catalog that best fit one listener's taste. It does not predict ratings or learn from listening history. It just scores each song against the listener's stated preferences and ranks them.
 
-Prompts:  
+**Assumptions about the user:**
 
-- What kind of recommendations does it generate  
-- What assumptions does it make about the user  
-- Is this for real users or classroom exploration  
+- The user can describe their taste up front with a favorite genre, a favorite mood, and target numbers (like energy).
+- Their taste fits one genre and one mood.
+- The labels they type match the catalog's labels.
+
+**Intended use:**
+
+- Classroom exploration of how a content-based recommender works.
+- Testing how weights and features change rankings.
+- Learning to spot bias in a simple, fully explainable system.
+
+**Not intended for:**
+
+- Real users or a real music app. The catalog is only 18 songs.
+- Making decisions about artists (who gets promoted, paid, or featured).
+- Judging whether someone's taste is "right," or guessing personal traits from their music.
+- Any situation where fairness across genres or cultures matters. The data is too small and uneven for that.
 
 ---
 
 ## 3. How the Model Works  
 
-Explain your scoring approach in simple language.  
+Every song has a genre, a mood, and five numbers: energy, tempo, valence (how happy it sounds), danceability, and acousticness.
 
-Prompts:  
+The listener says what they like. For each song, VibeMatch adds up points:
 
-- What features of each song are used (genre, energy, mood, etc.)  
-- What user preferences are considered  
-- How does the model turn those into a score  
-- What changes did you make from the starter logic  
+- **Same genre as the listener's favorite:** +30 points.
+- **Same mood as the listener's favorite:** +30 points.
+- **Each number the listener cares about:** up to +8 points. A song gets all 8 if it's an exact match. It gets fewer points the further away it is, and never less than 0.
 
-Avoid code here. Pretend you are explaining the idea to a friend who does not program.
+If the listener doesn't give a preference, that part is skipped. The best possible score is 100.
+
+Then it sorts all songs from highest to lowest score and shows the top 5. Each pick comes with a list of reasons, like "Genre match (+30)" or "Energy similarity (+7.8)".
+
+**Changes from the starter:** The starter's scoring functions were empty, so the rules were written from scratch. Its example profile only used genre, mood, and energy. I also score tempo, valence, danceability, and acousticness. Genre and mood matching ignore capitalization and extra spaces, and every recommendation comes with a reason list.
 
 ---
 
 ## 4. Data  
 
-Describe the dataset the model uses.  
+- **Size:** 18 songs. The starter had 10; I added 8.
+- **Features per song:** title, artist, genre, mood, energy, tempo (BPM), valence, danceability, acousticness.
+- **Genres (14):** lofi (3), pop (2), ambient (2), and one song each of rock, jazz, synthwave, indie pop, country, hip-hop, classical, electronic, r&b, metal, and reggae.
+- **Moods (11):** chill and intense (3 each); happy, relaxed, and melancholic (2 each); and one each of moody, focused, hopeful, energetic, romantic, and aggressive.
 
-Prompts:  
+**Limits:**
 
-- How many songs are in the catalog  
-- What genres or moods are represented  
-- Did you add or remove data  
-- Are there parts of musical taste missing in the dataset  
+- Most genres have just one song, so those fans get one real match and then filler.
+- Energy is lumpy. Most songs are either quiet (0.22–0.42) or loud (0.68–0.96). Only two are in the middle.
+- No lyrics, language, era, region, popularity, or listening history.
+- The genre and mood labels are one person's judgment, and there is only one of each per song.
+- No non-Western genres (no k-pop, afrobeats, Latin, etc.).
 
 ---
 
 ## 5. Strengths  
 
-Where does your system seem to work well  
-
-Prompts:  
-
-- User types for which it gives reasonable results  
-- Any patterns you think your scoring captures correctly  
-- Cases where the recommendations matched your intuition  
+- **Clear-cut tastes work well.** High-Energy Pop got *Sunrise City*, Chill Lofi got *Library Rain*, and Deep Intense Rock got *Storm Runner*. Those are the songs I'd pick by hand.
+- **Opposite listeners get opposite results.** The pop and lofi lists share no songs.
+- **Every score is explainable.** The reason list shows exactly where each point came from, so it's easy to debug a weird result.
+- **It handles messy input.** `'  LoFi '` still matches `lofi`. Out-of-range targets like energy 1.5 don't crash or give negative scores.
+- **The top pick is stable.** Halving genre and doubling energy changed ranks 2–4, but never #1.
 
 ---
 
 ## 6. Limitations and Bias 
 
-Where the system struggles or behaves unfairly. 
+**Main weakness: the energy gap barely matters for middle-energy listeners.** Energy similarity is a straight line from the target (`8 × (1 − |gap|)`), so a listener who wants energy 0.5 can be at most 0.46 away from any song in the catalog, and every song earns between 4.3 and 7.7 energy points: a spread of only 3.4 points. A listener at 0.1 or 0.95 sees a spread of about 6 points, so energy separates songs almost twice as well for extreme listeners as for moderate ones. The catalog makes this worse because it is split into a quiet cluster (0.22–0.42) and a loud cluster (0.68–0.96), with only two songs in between (*Velvet Evening* 0.54, *Island Lantern* 0.59). In my *Split Labels: Pop + Chill* test (energy 0.5), neither of those two mid-energy songs reached the top 5. The genre and mood labels decided everything, so a "medium energy" preference effectively gets ignored.
 
-Prompts:  
+Other filter-bubble effects I found:
 
-- Features it does not consider  
-- Genres or moods that are underrepresented  
-- Cases where the system overfits to one preference  
-- Ways the scoring might unintentionally favor some users  
+- **Labels lock users in.** A full genre + mood match is worth 60 points, and all numeric features together are worth at most 40, so a user is always shown songs with their exact labels first, even when the sound is completely wrong (e.g. a "melancholic but high-energy" listener gets a quiet 0.22-energy classical piece at #1).
+- **Small genres get one song, then filler.** 11 of the 14 genres have only one song. A jazz, metal, or country fan gets exactly one genre match, and the rest of their top 5 comes from whatever else is close numerically.
+- **Exact labels exclude near-neighbors.** `indie pop` gets no credit from a `pop` fan, and `relaxed` gets no credit from a `chill` fan.
+- **The high-energy cluster is a default.** When labels match nothing, the system falls back to the same loud songs (*Gym Hero* appeared in 7 of 9 test profiles).
+- **Acoustic preference is all-or-nothing in the `Recommender` class.** `likes_acoustic` maps to a target of exactly 1.0 or 0.0, so someone who likes "somewhat acoustic" music cannot express that.
 
 ---
 
 ## 7. Evaluation  
 
-How you checked whether the recommender behaved as expected. 
+### Profiles tested
 
-Prompts:  
+I ran `python -m src.main` with nine profiles (full output is in the README):
 
-- Which user profiles you tested  
-- What you looked for in the recommendations  
-- What surprised you  
-- Any simple tests or comparisons you ran  
+- **Standard:** High-Energy Pop, Chill Lofi, Deep Intense Rock.
+- **Adversarial / edge case:** Conflicting (melancholic mood but 0.95 energy), Unknown Labels (k-pop / sad), Split Labels (pop + chill), Messy Casing (`'  LoFi '` / `'CHILL'`), Out of Range (energy 1.5, tempo 300), Empty Profile.
 
-No need for numeric metrics unless you created some.
+For each one I checked whether the #1 song is one I would have picked by hand, whether the "reasons" explain the ranking, and whether anything broke (negative scores, crashes, ignored inputs).
+
+### What surprised me
+
+- The standard profiles all gave the #1 song I expected, but the **Conflicting** profile showed that labels always overpower numbers: the quiet *Winter Cathedral* beat every loud song.
+- *Gym Hero* showed up in 7 of the 9 top-5 lists, mostly because the catalog is small and it sits in the dense high-energy cluster.
+- When nothing matches, the system doesn't say so. The Empty Profile returns the first five songs in the CSV with a score of 0.
+- In the weight-shift experiment (genre 30 → 15, energy max 8 → 16), the #1 song did not change for any profile. Only ranks 2–4 moved, which showed the top of the list is stable but the middle is sensitive.
+
+### Comparing profile pairs
+
+- **High-Energy Pop vs. Chill Lofi:** No overlap at all. Pop's top 5 are all energy ≥ 0.76 with low acousticness; Lofi's are all energy ≤ 0.42 with high acousticness. This makes sense because the two profiles ask for opposite ends of every numeric feature *and* different labels.
+- **High-Energy Pop vs. Deep Intense Rock:** 3 of 5 songs overlap (*Gym Hero*, *Concrete Pulse*, *Electric Bloom*), because both want high energy and low acousticness. The difference is at the top: the labels pick *Sunrise City* (pop/happy) vs. *Storm Runner* (rock/intense). Valence also matters: *Gym Hero* (valence 0.77) earns 7.8 valence points for the pop listener (target 0.8) but only 5.4 for the rock listener (target 0.45). That's valid, since rock fans asked for darker-sounding music.
+- **Chill Lofi vs. Deep Intense Rock:** No overlap; they're opposites on energy (0.38 vs 0.92), tempo (75 vs 150 BPM), and acousticness (0.8 vs 0.05). Expected.
+- **Deep Intense Rock vs. Conflicting (melancholic, 0.95 energy):** Ranks 3–5 of Conflicting (*Iron Horizon*, *Storm Runner*, *Gym Hero*) are the same loud songs Rock likes, because their *numeric* targets are nearly the same. But the melancholic/classical labels push two quiet songs to #1 and #2. This shows the 60-point label bonus beats a near-perfect numeric match. It's valid by the rules, but it doesn't match what that listener would actually want.
+- **Unknown Labels (k-pop/sad, energy 0.9) vs. Out of Range (energy 1.5, tempo 300):** Exactly the same five songs, in a slightly different order. Neither profile matches any labels, so both collapse to "loudest songs." Out of Range puts *Iron Horizon* first because it has the highest energy (0.96) and tempo (165). This makes sense, and confirms out-of-range targets clamp to 0 instead of producing negative scores.
+- **Chill Lofi vs. Split Labels (pop + chill):** Split's top 3 are the same chill songs Lofi likes (*Midnight Coding*, *Library Rain*, *Spacewalk Thoughts*). Genre and mood are both worth 30, so mood won only because those chill songs are closer to the 0.5 energy target than the pop songs are. The margin was under 2 points, which shows how fragile a tie between equal weights is.
+- **High-Energy Pop vs. Split Labels (pop + chill):** Changing only the mood from happy to chill drops *Sunrise City* from #1 (97.97) to #4 (35.44). This confirms mood is weighted exactly as heavily as genre.
+- **Chill Lofi vs. Messy Casing (`'  LoFi '` / `'CHILL'`):** Same top 2 (*Library Rain*, *Midnight Coding*), proving case and whitespace are normalized correctly. Without numeric targets those two tie at 60.00, and the order falls back to CSV order, so *Midnight Coding* comes first instead of *Library Rain*.
+- **Messy Casing vs. Empty Profile:** Both end with songs scoring 0.00 that are just the next songs in the CSV (*Sunrise City* fills slot 5 in Messy Casing and slot 1 in Empty). This shows the system always returns *k* songs even when it has nothing relevant, which a real app should flag.
 
 ---
 
 ## 8. Future Work  
 
-Ideas for how you would improve the model next.  
+**Ideas for improvement:**
 
-Prompts:  
-
-- Additional features or preferences  
-- Better ways to explain recommendations  
-- Improving diversity among the top results  
-- Handling more complex user tastes  
+1. **Partial credit for similar labels.** Let `indie pop` earn some points from a `pop` fan, and let `relaxed` earn some points from a `chill` fan. That fixes the "close but different label gets zero" problem.
+2. **Balance labels and numbers.** Right now a label match (60) always beats the best possible sound match (40). I'd lower the label weights or cap them, so a "sad but high-energy" listener actually gets high-energy songs.
+3. **Add variety and an honest "no match."** Limit the top 5 to one song per artist or genre, so the same loud songs don't show up everywhere. Also warn the user when nothing scores well, instead of filling the list with 0-point songs.
 
 ---
 
