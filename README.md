@@ -17,17 +17,28 @@ Replace this paragraph with your own summary of what your version does.
 
 ## How The System Works
 
-Explain your design in plain language.
+Each song includes its genre, mood, energy, tempo, valence, danceability, and acousticness, alongside its title and artist. A user profile supplies preferred genre and mood, target energy, and whether they prefer acoustic music; it can also include targets for tempo, valence, and danceability. The acoustic preference maps to a target acousticness of 1 for acoustic and 0 for non-acoustic.
 
-Some prompts to answer:
+The scoring plan is out of 100 points when all preferences are supplied:
 
-- What features does each `Song` use in your system
-  - For example: genre, mood, energy, tempo
-- What information does your `UserProfile` store
-- How does your `Recommender` compute a score for each song
-- How do you choose which songs to recommend
+- Exact genre match: 30 points
+- Exact mood match: 30 points
+- Similarity for energy, tempo, valence, danceability, and acousticness: up to 8 points each
 
-You can include a simple diagram or bullet list if helpful.
+Genre and mood matches are exact and case-insensitive. Numeric similarity falls as a song's value moves away from the user's target. Energy, valence, danceability, and acousticness use a 0-1 scale; tempo uses a 160 BPM comparison range. A numeric feature is skipped when the user has not supplied a target for it. Genre and mood together are worth more than all five numeric features combined, keeping those core preferences influential.
+
+The recommender scores each song, sorts by score from highest to lowest, and returns the top requested results with an explanation of the matches. This is an initial weighting plan: feedback such as likes and skips can guide later adjustments, while keeping genre and mood more influential than the numeric features overall.
+
+### Algorithm Recipe
+
+1. Add 30 points for each exact, case-insensitive genre or mood match.
+2. For each numeric preference supplied, calculate similarity as `max(0, 1 - abs(song_value - target_value) / comparison_range)`. Use a comparison range of 1 for 0-1 features and 160 BPM for tempo, then multiply the similarity by 8. Skip numeric features without a target.
+3. Sum the match points to get each song's score (up to 100 when every preference is supplied).
+4. Sort songs by score in descending order and return the top requested songs with an explanation of their matching features.
+
+### Potential Biases
+
+Genre and mood have equal weights, but exact-label matching may still rank a song below its actual similarity: a different genre label gets no genre points even when the song is stylistically close, and a mood-only match can lose to a genre-only match when numeric scores differ. The small catalog and fixed weights may also overrepresent the genres and moods that appear most often. Feedback and a more diverse catalog can help reveal these effects.
 
 ---
 
